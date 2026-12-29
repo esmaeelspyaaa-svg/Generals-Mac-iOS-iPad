@@ -1,12 +1,34 @@
 workflows:
   zero-hour-ios:
-    name: Zero Hour iOS
+    name: Zero Hour iOS Build
     instance_type: mac_mini_m2
-    max_build_duration: 10
+    max_build_duration: 120
+    environment:
+      xcode: 26.4
     scripts:
-      - name: Check environment
+      - name: Build game engine
         script: |
-          uname -m
-          xcodebuild -version
-          ls -la scripts/build/ios
-          ls -la ios
+          set -e
+          brew install cmake ninja meson pkgconf xcodegen vulkan-headers glslang spirv-tools
+
+          git submodule update --init --recursive
+
+          git clone https://github.com/microsoft/vcpkg.git "$HOME/vcpkg"
+          "$HOME/vcpkg/bootstrap-vcpkg.sh"
+          export VCPKG_ROOT="$HOME/vcpkg"
+
+          bash scripts/build/ios/fetch-moltenvk.sh
+          bash scripts/build/ios/stage-fonts.sh
+
+          export VULKAN_SDK="$HOME/vulkan-ios"
+          mkdir -p "$VULKAN_SDK/lib"
+          ln -s "$(brew --prefix vulkan-headers)/include" "$VULKAN_SDK/include"
+
+          MVK=$(find "$HOME/GeneralsX/MoltenVK" -path "*/ios-arm64/libMoltenVK.a" -print -quit)
+          test -n "$MVK"
+          ln -s "$(dirname "$(dirname "$MVK")")" "$VULKAN_SDK/lib/MoltenVK.xcframework"
+
+          cmake --preset ios-vulkan
+          cmake --build build/ios-vulkan --target z_generals
+    artifacts:
+      - build/ios-vulkan/GeneralsMD/GeneralsXZH.app/**
