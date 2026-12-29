@@ -28,7 +28,11 @@ workflows:
           test -n "$MVK"
           ln -s "$(dirname "$(dirname "$MVK")")" "$VULKAN_SDK/lib/MoltenVK.xcframework"
 
+          export VCPKG_BINARY_SOURCES=clear
+          printf '\nset(VCPKG_OSX_SYSROOT "%s")\nset(VCPKG_OSX_DEPLOYMENT_TARGET "16.0")\n' "$(xcrun --sdk iphoneos --show-sdk-path)" >> cmake/triplets/arm64-ios.cmake
+
           cmake --preset ios-vulkan
           cmake --build build/ios-vulkan --target z_generals
+
     artifacts:
       - build/ios-vulkan/GeneralsMD/GeneralsXZH.app/**
