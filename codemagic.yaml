@@ -1,6 +1,6 @@
 workflows:
   zero-hour-ios:
-    name: Zero Hour iOS Build
+    name: Zero Hour IPA
     instance_type: mac_mini_m2
     max_build_duration: 120
     environment:
@@ -34,5 +34,26 @@ workflows:
           cmake --preset ios-vulkan
           cmake --build build/ios-vulkan --target z_generals
 
+      - name: Package unsigned IPA
+        script: |
+          set -e
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("scripts/build/ios/package-ios-zh.sh")
+          s = p.read_text()
+          old = "-allowProvisioningUpdates build"
+          assert old in s
+          s = s.replace(old, "CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build")
+          s = s.split('echo "==> Re-signing"')[0]
+          p.write_text(s)
+          PY
+
+          GX_BUNDLE_ID=com.esmaeel.generalszh bash scripts/build/ios/package-ios-zh.sh --dev
+
+          cd build/ios-package
+          mkdir -p Payload
+          mv GeneralsXZH.app Payload/
+          zip -qry ../GeneralsZH.ipa Payload
+
     artifacts:
-      - build/ios-vulkan/GeneralsMD/GeneralsXZH.app/**
+      - build/GeneralsZH.ipa
